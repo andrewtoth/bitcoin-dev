@@ -98,6 +98,9 @@ void CChainParams::ApplyDeploymentOptions(const DeploymentOptions& opts)
         case Consensus::BuriedDeployment::DEPLOYMENT_HASHCOVER:
             consensus.HashCoverHeight = int{height};
             break;
+        case Consensus::BuriedDeployment::DEPLOYMENT_P521:
+            consensus.P521Height = int{height};
+            break;
         }
     }
 
