@@ -308,7 +308,7 @@ BOOST_AUTO_TEST_CASE(p2mr_tapscript_leaves)
     BOOST_CHECK_EQUAL(SpendP2MR(CScript{} << OP_DUP << OP_EQUAL, P2MR_LEAF_PQC, {large}, sibling, on), SCRIPT_ERR_OK);
 }
 
-/** SHRINCSnet activates HashCover at height 1850. No other network does, unless told to. */
+/** Default activation heights for the SHRINCSnet signet challenge and their overrides. */
 BOOST_AUTO_TEST_CASE(activation_height)
 {
     constexpr int NEVER{std::numeric_limits<int>::max()};
@@ -320,9 +320,9 @@ BOOST_AUTO_TEST_CASE(activation_height)
     const auto params{CChainParams::SigNet(shrincsnet)};
     BOOST_CHECK_EQUAL(params->GetConsensus().HashCoverHeight, 1850);
     BOOST_CHECK_EQUAL(params->GetConsensus().DeploymentHeight(Consensus::DEPLOYMENT_HASHCOVER), 1850);
-    BOOST_CHECK_EQUAL(params->GetConsensus().DeploymentHeight(Consensus::DEPLOYMENT_P521), NEVER);
+    BOOST_CHECK_EQUAL(params->GetConsensus().DeploymentHeight(Consensus::DEPLOYMENT_P521), 5850);
 
-    // -testactivationheight still moves it, on SHRINCSnet as anywhere.
+    // Each deployment can be overridden independently.
     shrincsnet.dep_opts.activation_heights[Consensus::DEPLOYMENT_HASHCOVER] = 2000;
     shrincsnet.dep_opts.activation_heights[Consensus::DEPLOYMENT_P521] = 2100;
     BOOST_CHECK_EQUAL(CChainParams::SigNet(shrincsnet)->GetConsensus().P521Height, 2100);
@@ -331,9 +331,13 @@ BOOST_AUTO_TEST_CASE(activation_height)
     CChainParams::SigNetOptions other;
     other.challenge = std::vector<uint8_t>{OP_TRUE};
     BOOST_CHECK_EQUAL(CChainParams::SigNet(other)->GetConsensus().HashCoverHeight, NEVER);
+    BOOST_CHECK_EQUAL(CChainParams::SigNet(other)->GetConsensus().P521Height, NEVER);
     BOOST_CHECK_EQUAL(CChainParams::SigNet()->GetConsensus().HashCoverHeight, NEVER);
+    BOOST_CHECK_EQUAL(CChainParams::SigNet()->GetConsensus().P521Height, NEVER);
     BOOST_CHECK_EQUAL(CChainParams::Main()->GetConsensus().HashCoverHeight, NEVER);
+    BOOST_CHECK_EQUAL(CChainParams::Main()->GetConsensus().P521Height, NEVER);
     BOOST_CHECK_EQUAL(CChainParams::RegTest(CChainParams::RegTestOptions{})->GetConsensus().HashCoverHeight, NEVER);
+    BOOST_CHECK_EQUAL(CChainParams::RegTest(CChainParams::RegTestOptions{})->GetConsensus().P521Height, NEVER);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -282,10 +282,11 @@ and in the mempool.
 ## P-521 keys in tapscript
 
 The [P-521 tapscript draft](https://github.com/rbitcoin-org/bips/blob/e763b36efe1c661eb56c678a6bf3048065a2375f/bip-p521-tapscript.md)
-applies to Taproot and to HashCover P2MR leaves of version `0xc0`. Enable it
-with `-testactivationheight=p521@<height>` on regtest or a custom signet.
-It has no default activation height. Before activation any non-empty signature
-satisfies a 66-byte key under the unknown-key rule.
+applies to Taproot and to HashCover P2MR leaves of version `0xc0`. Nodes using
+the SHRINCSnet signet challenge enforce it from **block 5850**. Use
+`-testactivationheight=p521@<height>` to override the height or enable the
+rules on regtest. Before activation any non-empty signature satisfies a
+66-byte key under the unknown-key rule.
 
 Once active, `OP_CHECKSIG`, `OP_CHECKSIGVERIFY` and `OP_CHECKSIGADD` verify
 66-byte [packed P-521 keys](https://github.com/rbitcoin-org/bips/blob/e763b36efe1c661eb56c678a6bf3048065a2375f/bip-p521-schnorr.md)
@@ -313,8 +314,9 @@ All nodes of the network must use the same height, and a node without this branc
 as the miners enforce them, which is what makes this a soft fork. Mine with
 `contrib/signet/miner` as on any custom signet (see `contrib/signet/README.md`).
 
-`getdeploymentinfo` shows the deployments (`p2mr`, and `hashcover` where it has a
-height) and the `P2MR` and `CHECKSHRINCS` script flags.
+`getdeploymentinfo` shows configured activation heights for `p2mr`, `hashcover`
+and `p521`. The `active` field describes the next block. The `script_flags`
+field lists the rules enforced at the queried block.
 
 `contrib/p2mr/demo.py` pays a P2MR output from the node's wallet and spends it
 through a SHRINCS leaf, a SHRINCS+P-521 leaf, a SHRINCS+P-521+secp256k1 leaf, a

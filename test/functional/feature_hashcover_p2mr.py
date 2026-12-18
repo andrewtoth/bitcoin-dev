@@ -63,6 +63,7 @@ from test_framework.util import assert_equal
 from test_framework.wallet import MiniWallet
 
 HASHCOVER_HEIGHT = 1850
+P521_HEIGHT = 5850
 AMOUNT = 100_000
 FEE = 10_000
 
@@ -313,8 +314,7 @@ class HashCoverP2MRTest(BitcoinTestFramework):
         """Exercise both leaves across the independent P-521 tapscript activation."""
         node = self.nodes[0]
         assert "p521" not in node.getdeploymentinfo()["deployments"]
-        height = node.getblockcount() + 3
-        self.restart_node(0, self.extra_args[0] + [f"-testactivationheight=p521@{height}"])
+        self.restart_node(0, self.extra_args[0] + [f"-testactivationheight=p521@{P521_HEIGHT}"])
         primary = (3).to_bytes(66, "big")
         backup = (4).to_bytes(66, "big")
         sk = generate_privkey()
@@ -336,12 +336,13 @@ class HashCoverP2MRTest(BitcoinTestFramework):
             return [shrincs.shrincs_sign(digest(3), b"bitcoin/tapscript", sh_sk, None, None),
                     p521_tapscript.sign(digest(4), backup), sign_schnorr(sk, digest(0), bytes(32))]
 
+        self.mine_to(P521_HEIGHT - 2)
         valid = self.build(utxos, tree, "primary", single)
         assert not node.getdeploymentinfo()["deployments"]["p521"]["active"]
         assert "Public key version reserved" in self.mempool(valid)["reject-reason"]
         self.attempt(utxos, tree, "primary", lambda tx, sp: [bytes(132)], None, "unknown key before activation")
 
-        assert_equal(node.getdeploymentinfo()["deployments"]["p521"], {"type": "buried", "active": True, "height": height})
+        assert_equal(node.getdeploymentinfo()["deployments"]["p521"], {"type": "buried", "active": True, "height": P521_HEIGHT})
         assert self.mempool(valid)["allowed"]
         invalid = self.build(utxos, tree, "primary", lambda tx, sp: [bytes(132)])
         assert "Invalid P-521 signature" in self.mempool(invalid)["reject-reason"]
