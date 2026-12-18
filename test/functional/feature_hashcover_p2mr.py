@@ -63,7 +63,7 @@ from test_framework.util import assert_equal
 from test_framework.wallet import MiniWallet
 
 HASHCOVER_HEIGHT = 1850
-P521_HEIGHT = 5850
+P521_HEIGHT = 7000
 AMOUNT = 100_000
 FEE = 10_000
 

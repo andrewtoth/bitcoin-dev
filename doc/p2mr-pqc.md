@@ -283,7 +283,7 @@ and in the mempool.
 
 The [P-521 tapscript draft](https://github.com/rbitcoin-org/bips/blob/e763b36efe1c661eb56c678a6bf3048065a2375f/bip-p521-tapscript.md)
 applies to Taproot and to HashCover P2MR leaves of version `0xc0`. Nodes using
-the SHRINCSnet signet challenge enforce it from **block 5850**. Use
+the SHRINCSnet signet challenge enforce it from **block 7000**. Use
 `-testactivationheight=p521@<height>` to override the height or enable the
 rules on regtest. Before activation any non-empty signature satisfies a
 66-byte key under the unknown-key rule.
