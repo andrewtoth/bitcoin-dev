@@ -10,9 +10,11 @@
 #include <pubkey.h>
 #include <random.h>
 #include <script/interpreter.h>
+#include <script/script.h>
 #include <uint256.h>
 #include <util/log.h>
 
+#include <cassert>
 #include <mutex>
 #include <shared_mutex>
 #include <utility>
