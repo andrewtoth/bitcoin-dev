@@ -259,7 +259,7 @@ ScriptError SpendP2MR(const CScript& leaf_script, uint8_t leaf_version, std::vec
 
 /** With HashCover, P2MR leaves of version 0xc0 run as BIP 342 tapscript at every depth (BIP 360
  *  0.13.0). The leaf versions 0xc2 and 0xc4 keep their rules, trees of one leaf of those versions
- *  included, and the Tripwire does not reach leaves of version 0xc0. */
+ *  included. */
 BOOST_AUTO_TEST_CASE(p2mr_tapscript_leaves)
 {
     const script_verify_flags base{SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_WITNESS | SCRIPT_VERIFY_TAPROOT | SCRIPT_VERIFY_P2MR};
@@ -273,8 +273,6 @@ BOOST_AUTO_TEST_CASE(p2mr_tapscript_leaves)
         BOOST_CHECK_EQUAL(SpendP2MR(fails, TAPROOT_LEAF_TAPSCRIPT, {}, branch, on), SCRIPT_ERR_EVAL_FALSE);
         BOOST_CHECK_EQUAL(SpendP2MR(passes, TAPROOT_LEAF_TAPSCRIPT, {}, branch, on), SCRIPT_ERR_OK);
         BOOST_CHECK_EQUAL(SpendP2MR(fails, TAPROOT_LEAF_TAPSCRIPT, {}, branch, base), SCRIPT_ERR_OK);
-        // The Tripwire disables the ECC leaf version only.
-        BOOST_CHECK_EQUAL(SpendP2MR(passes, TAPROOT_LEAF_TAPSCRIPT, {}, branch, on | SCRIPT_VERIFY_P2MR_ECC_DISABLED), SCRIPT_ERR_OK);
         // An unknown leaf version still succeeds.
         BOOST_CHECK_EQUAL(SpendP2MR(fails, 0xc6, {}, branch, on), SCRIPT_ERR_OK);
     }

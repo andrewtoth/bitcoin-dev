@@ -20,7 +20,6 @@ from .key import (
 from .script import (
     CScript,
     OP_2,
-    OP_CHECKSIG,
     TaprootSignatureHash,
     taproot_tree_helper,
 )
@@ -174,10 +173,3 @@ def sign_ecc_hybrid_secp256k1(p521_seckey, secp256k1_seckey, sighash, hash_type=
     sighash is that of key_version ECC_KEY_VERSION_HYBRID_SECP256K1."""
     secp_sig = sign_secp256k1(secp256k1_seckey, sighash)
     return secp_sig + p521.sign_schnorr(p521_seckey, sighash + secp_sig) + (bytes([hash_type]) if hash_type else b"")
-
-
-def p2mr_tripwire_script(p521_pubkey):
-    """The Tripwire scriptPubKey for a P-521 public key, and its leaf."""
-    script = CScript([p521_pubkey, OP_CHECKSIG])
-    info = p2mr_construct([("a", script, LEAF_VERSION_ECC), ("b", script, LEAF_VERSION_ECC)])
-    return info.scriptPubKey, info.leaves["a"]

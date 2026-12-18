@@ -2439,7 +2439,6 @@ static bool VerifyWitnessProgram(const CScriptWitness& witness, int witversion, 
         }
         if ((control[0] & TAPROOT_LEAF_MASK) == P2MR_LEAF_ECC) {
             // Tapscript with P-521 public keys (leaf version 0xc4)
-            if (flags & SCRIPT_VERIFY_P2MR_ECC_DISABLED) return set_error(serror, SCRIPT_ERR_P2MR_ECC_DISABLED);
             exec_script = CScript(script.begin(), script.end());
             execdata.m_validation_weight_left = ::GetSerializeSize(witness.stack) + VALIDATION_WEIGHT_OFFSET;
             execdata.m_validation_weight_left_init = true;
@@ -2653,7 +2652,6 @@ const std::map<std::string, script_verify_flag_name>& ScriptFlagNamesToEnum()
         FLAG_NAME(DISCOURAGE_OP_SUCCESS),
         FLAG_NAME(DISCOURAGE_UPGRADABLE_TAPROOT_VERSION),
         FLAG_NAME(P2MR),
-        FLAG_NAME(P2MR_ECC_DISABLED),
         FLAG_NAME(CHECKSHRINCS),
         FLAG_NAME(P2MR_TAPSCRIPT),
     };

@@ -80,8 +80,8 @@ def main():
         while cli("getblockcount") == height:
             time.sleep(1)
 
-    tripwire = cli("getp2mrtripwireinfo")
-    if not tripwire["active"]:
+    p2mr = cli("getdeploymentinfo")["deployments"].get("p2mr")
+    if not p2mr or not p2mr["active"]:
         sys.exit("P2MR is not active on this network: see doc/p2mr-pqc.md")
 
     print("Generating keys")
@@ -107,10 +107,6 @@ def main():
         "p521": lambda sighash: sign_ecc(p521_seckey, sighash(0), SIGHASH_ALL),
         "p521_secp256k1": lambda sighash: sign_ecc_hybrid_secp256k1(p521_seckey, secp256k1_seckey, sighash(ECC_KEY_VERSION_HYBRID_SECP256K1), SIGHASH_ALL),
     }
-    if tripwire["tripped"]:
-        print(f"The Tripwire was tripped at height {tripwire['height']}: not spending through the ECC leaves")
-        del signers["p521"]
-        del signers["p521_secp256k1"]
 
     # One payment per leaf to spend through.
     outpoints = []

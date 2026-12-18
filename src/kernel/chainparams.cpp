@@ -12,11 +12,9 @@
 #include <crypto/hex_base.h>
 #include <hash.h>
 #include <kernel/messagestartchars.h>
-#include <prevector.h>
 #include <primitives/block.h>
 #include <primitives/transaction.h>
 #include <script/interpreter.h>
-#include <script/p2mr.h>
 #include <script/script.h>
 #include <script/verify_flags.h>
 #include <uint256.h>
@@ -77,9 +75,6 @@ static CBlock CreateGenesisBlock(uint32_t nTime, uint32_t nNonce, uint32_t nBits
 
 void CChainParams::ApplyDeploymentOptions(const DeploymentOptions& opts)
 {
-    const CScript tripwire_script{GetP2MRTripwireScript(opts.p2mr_tripwire_key ? std::span<const uint8_t>{*opts.p2mr_tripwire_key} : std::span<const uint8_t>{P2MR_TRIPWIRE_NUMS_KEY})};
-    consensus.p2mr_tripwire_script.assign(tripwire_script.begin(), tripwire_script.end());
-
     for (const auto& [dep, height] : opts.activation_heights) {
         switch (dep) {
         case Consensus::BuriedDeployment::DEPLOYMENT_SEGWIT:
