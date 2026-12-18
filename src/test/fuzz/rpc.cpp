@@ -125,7 +125,6 @@ const std::vector<std::string> RPC_COMMANDS_SAFE_FOR_FUZZING{
     "getchaintxstats",
     "getconnectioncount",
     "getdeploymentinfo",
-    "getp2mrtripwireinfo",
     "getdescriptoractivity",
     "getdescriptorinfo",
     "getdifficulty",

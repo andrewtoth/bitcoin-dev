@@ -150,10 +150,6 @@ enum class script_verify_flag_name : uint8_t {
     // program, and the script leaf versions defined for them.
     SCRIPT_VERIFY_P2MR,
 
-    // Fail every spend through the ECC leaf version of P2MR. This is the rule
-    // of the blocks that follow the tripping of the P2MR Tripwire.
-    SCRIPT_VERIFY_P2MR_ECC_DISABLED,
-
     // HashCover: OP_CHECKSHRINCS* in BIP 342 tapscript (witness v1, leaf version 0xc0), and
     // the large element rules of the tapscripts that contain them (bip-checkshrincs)
     SCRIPT_VERIFY_CHECKSHRINCS,

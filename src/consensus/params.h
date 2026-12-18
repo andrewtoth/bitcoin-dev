@@ -117,10 +117,6 @@ struct Params {
      * versions become active. They are not deployed on any network by default: set the
      * height with -testactivationheight=p2mr@<height>, for example on a custom signet. */
     int P2MRHeight{std::numeric_limits<int>::max()};
-    /** The scriptPubKey of the P2MR Tripwire. Once P2MR is active, the block that
-     * spends an output with this script disables the ECC leaf version of P2MR in
-     * every later block. See script/p2mr.h. */
-    std::vector<uint8_t> p2mr_tripwire_script;
     /** Block height at which HashCover becomes active: OP_CHECKSHRINCS, OP_CHECKSHRINCSVERIFY and
      * OP_CHECKSHRINCSADD in BIP 342 tapscript (leaf version 0xc0 of Taproot, witness v1), with the
      * large witness elements of scripts that contain them (bip-checkshrincs); and P2MR leaves of

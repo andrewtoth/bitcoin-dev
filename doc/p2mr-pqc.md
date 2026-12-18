@@ -9,15 +9,17 @@ design of [Design for a Bitcoin cryptography upgrade][design] (Delving Bitcoin,
 - a **PQC leaf version** whose signatures are [SHRINCS][shrincs], or a hybrid of
   SHRINCS and P-521, or a hybrid of SHRINCS, P-521 and secp256k1;
 - an **ECC leaf version** whose signatures are Schnorr signatures over the NIST
-  curve P-521 (secp521r1), or a hybrid of P-521 and secp256k1;
-- a **Tripwire** that disables the ECC leaf version.
+  curve P-521 (secp521r1), or a hybrid of P-521 and secp256k1.
+
+The post also proposes a Tripwire, which would disable the ECC leaf version once
+someone shows that P-521 is broken. This branch does not have it.
 
 secp256k1 is only ever offered as a part of a hybrid key, as in the design post
 as edited on 8 December 2026 ("add a hybrid secp256k1 option to both leaf
 versions"). In the PQC and ECC leaf versions there is no key that a secp256k1
 signature alone signs for. (From the activation of [HashCover](#hashcover-op_checkshrincs-in-tapscript-and-tapscript-leaves-in-p2mr),
 P2MR leaves of version `0xc0` run BIP 342 tapscript, where secp256k1 keys sign
-alone, and which the Tripwire does not disable.)
+alone.)
 
 **Signet reset.** The secp256k1 hybrid key types change the consensus rules of
 P2MR from its activation height: key type `0x07` was an unknown (anyone-can-spend)
@@ -168,7 +170,8 @@ is its type:
 
 This leaf version has no post-quantum key, and the PQC leaf version has no key
 that P-521 (or P-521 and secp256k1) alone signs for. A script is therefore in one world or the other, and
-disabling the ECC leaf version disables every ECC-only spending path at once.
+a later soft fork that disables the ECC leaf version would disable every ECC-only
+spending path of these two leaf versions at once.
 **Every output is expected to have a PQC leaf as well.**
 
 ### Schnorr signatures over P-521
@@ -187,34 +190,6 @@ the curve, `G` its generator, and numbers are 66 bytes, big-endian.
 Signing is not part of the consensus rules. The reference signer,
 `test/functional/test_framework/crypto/p521.py`, derives the nonce from 1024 bits
 of hash output so that its bias modulo the 521-bit order is negligible.
-
-## The Tripwire
-
-The Tripwire output is the P2MR output with two leaves, both `<K> OP_CHECKSIG` of
-the ECC leaf version, where `K` is an x-only P-521 key with no known secret key:
-the first of `SHA512("P2MR/Tripwire/P-521" || i)`, for the byte `i = 0, 1, ...`,
-that is the X coordinate of a point on the curve (`i = 0`):
-
-    0000bfe86a12f143db5220fa5bd86835014a0e76e7cfa755febe50605ecd89c1b2
-    5cec53c71b436fe869b5f23ef380e0b85791fde78ff190f76f9341a05414474ad8
-
-`getp2mrtripwireinfo` returns its script and address. Anyone can pay to it.
-
-Once P2MR is active, **a block that spends an output with the Tripwire script
-trips the Tripwire. Every later block is invalid if any of its transactions
-spends through the ECC leaf version**, whatever the script. The block that trips
-it may still have such spends.
-
-The Tripwire is not a security mechanism: only someone who can break P-521 and
-cooperates can trip it. It writes into the consensus rules that ECC-only spending
-ends when P-521 breaks, so that a later soft fork that disables the ECC leaf
-version takes nothing from anyone who followed the rule above.
-
-The node records the tripping in the UTXO set, as a coin at an outpoint that no
-transaction has, with the height of the tripping block and a script that cannot be
-satisfied. A reorganization of that block removes it. When the Tripwire trips,
-the mempool drops the transactions that may spend through the ECC leaf version,
-and refuses new ones.
 
 ## Standardness
 
@@ -277,9 +252,6 @@ P2MRs differ in the other leaf versions only:
 
 The leaf versions `0xc2` and `0xc4` keep their rules: `0xd2` to `0xd4` are still
 `OP_SUCCESSx` there, and `0xc2` still allows copies of its 6000-byte elements.
-The Tripwire disables the ECC leaf version (`0xc4`) alone: spends through
-leaves of version `0xc0`, which can be by secp256k1 keys alone, stay valid after
-it trips. HashCover does not have a Tripwire.
 
 **Activation.** Both changes are the buried deployment `hashcover`. **SHRINCSnet
 enforces it from block 1850**: a signet node whose `signetchallenge` is that of
@@ -326,16 +298,7 @@ as the miners enforce them, which is what makes this a soft fork. Mine with
 `contrib/signet/miner` as on any custom signet (see `contrib/signet/README.md`).
 
 `getdeploymentinfo` shows the deployments (`p2mr`, and `hashcover` where it has a
-height) and the `P2MR` and `CHECKSHRINCS` script flags, and
-`P2MR_ECC_DISABLED` is added to the flags of the mempool and of new blocks once
-the Tripwire is tripped.
-
-To see the Tripwire work on a test network, give every node a key you have the
-secret key of:
-
-    testp2mrtripwirekey=<66-byte x-only P-521 public key, hex>
-
-This changes the consensus rules of the network: do it on all nodes or none.
+height) and the `P2MR` and `CHECKSHRINCS` script flags.
 
 `contrib/p2mr/demo.py` pays a P2MR output from the node's wallet and spends it
 through a SHRINCS leaf, a SHRINCS+P-521 leaf, a SHRINCS+P-521+secp256k1 leaf, a
@@ -374,9 +337,6 @@ The design post does not settle these. The code picks one answer for each.
 | Element size limit in the PQC leaf version | 6000 bytes |
 | Validation weight | 50 per signature check, as in BIP 342, for every scheme |
 | Trees of a single leaf | anyone can spend, as in BIP 360 0.12; with HashCover, one of version `0xc0` runs, as in BIP 360 0.13.0 |
-| Tripwire trigger | a block spends an output with the Tripwire script |
-| When the ECC leaf version stops | from the block after the tripping one |
-| Tripwire key | hash to an X coordinate with SHA-512, see above |
 | SHRINCS | BIP draft 0.2.0 ([bitcoin/bips#2407][shrincs-bip]), commit `4a01ad55578d`; it verifies exactly as the commit `f6ec72bce483` that the post links |
 
 The PQC leaf version follows the conventions of the [CHECKSIGMUX draft][mux]
@@ -403,8 +363,6 @@ not offered.
   rule does not account for the difference.
 - Without `unsigned __int128` (32-bit targets, MSVC) the P-521 code falls back
   to a portable 128-bit type and is slower still.
-- Once the Tripwire is tripped, `gettxoutsetinfo` counts its marker coin, and the
-  coinstats index, which does not, disagrees with it by that one coin.
 - The fuzz targets and benchmarks do not cover the new code.
 
 [design]: https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338

@@ -127,8 +127,6 @@ std::string ScriptErrorString(const ScriptError serror)
             return "Invalid P-521 Schnorr signature";
         case SCRIPT_ERR_P2MR_SECP256K1_SIG:
             return "Invalid secp256k1 Schnorr signature of a P2MR hybrid key";
-        case SCRIPT_ERR_P2MR_ECC_DISABLED:
-            return "The ECC leaf version of P2MR is disabled";
         case SCRIPT_ERR_SHRINCS_SIG_SIZE:
             return "Invalid SHRINCS signature size";
         case SCRIPT_ERR_SHRINCS_SIG_HASHTYPE:

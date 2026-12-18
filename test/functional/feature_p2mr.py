@@ -2,10 +2,9 @@
 # Copyright (c) 2026-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
-"""Test Pay-to-Merkle-Root outputs, their PQC and ECC leaf versions and the Tripwire.
+"""Test Pay-to-Merkle-Root outputs, and their PQC and ECC leaf versions.
 
-Nodes 0 and 1 activate P2MR at a height, with a Tripwire key that the test has
-the secret key of. Node 2 never activates it: it must follow the same chain.
+Nodes 0 and 1 activate P2MR at a height. Node 2 never activates it: it must follow the same chain.
 
 Every spend is checked twice: against the mempool of node 0, which applies the
 standardness rules, and in a block, which applies the consensus rules alone.
@@ -41,7 +40,6 @@ from test_framework.p2mr import (
     p2mr_construct,
     p2mr_control_block,
     p2mr_sighash,
-    p2mr_tripwire_script,
     pqc_hybrid_pubkey,
     pqc_hybrid_secp256k1_pubkey,
     pqc_shrincs_pubkey,
@@ -100,7 +98,6 @@ ERR_MISMATCH = "Witness program hash mismatch"
 ERR_WITNESS_EMPTY = "Witness program was passed an empty witness"
 ERR_EVAL_FALSE = "Script evaluated without error but finished with a false/empty top stack element"
 ERR_CHECKMULTISIG = "OP_CHECKMULTISIG(VERIFY) is not available in tapscript"
-ERR_ECC_DISABLED = "The ECC leaf version of P2MR is disabled"
 ERR_NULLFAIL = "Signature must be zero for failed CHECK(MULTI)SIG operation"
 
 NONSTD_PUBKEY = "Public key version reserved for soft-fork upgrades"
@@ -119,7 +116,7 @@ NONSTD_WITNESS_VERSION = "Witness version reserved for soft-fork upgrades"
 # - control: a function that changes the control block, or None
 # - script: a function that changes the revealed script, or None
 # - annex: an annex, or None
-# - ecc: whether the Tripwire disables it
+# - ecc: whether it runs the script of a leaf of the ECC leaf version
 Case = namedtuple("Case", "name,leaf,stack,error,nonstandard,control,script,annex,ecc", defaults=(None, None, None, None, None, False))
 
 
@@ -146,10 +143,8 @@ class P2MRTest(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 3
         self.setup_clean_chain = True
-        self.tripwire_seckey, self.tripwire_pubkey = p521.generate_key(b"tripwire")
         p2mr_args = [
             f"-testactivationheight=p2mr@{ACTIVATION_HEIGHT}",
-            f"-testp2mrtripwirekey={self.tripwire_pubkey.hex()}",
             "-acceptnonstdtxn=0",
         ]
         self.extra_args = [p2mr_args, p2mr_args, ["-acceptnonstdtxn=0"]]
@@ -486,7 +481,6 @@ class P2MRTest(BitcoinTestFramework):
         self.log.info("Before activation, anyone can spend a witness v2 output, in a block only")
         assert_equal(node.getdeploymentinfo()["deployments"]["p2mr"], {"type": "buried", "active": False, "height": ACTIVATION_HEIGHT})
         assert "p2mr" not in self.nodes[2].getdeploymentinfo()["deployments"]
-        assert_equal(node.getp2mrtripwireinfo()["active"], False)
         (outpoint, spent), = self.fund([self.tree.scriptPubKey])
         assert_equal(node.decodescript(self.tree.scriptPubKey.hex())["type"], "witness_v2_p2mr")
         assert node.decodescript(self.tree.scriptPubKey.hex())["address"].startswith("bcrt1z")
@@ -557,96 +551,10 @@ class P2MRTest(BitcoinTestFramework):
             tx.wit.vtxinwit[0].scriptWitness.stack = stack
             self.check_invalid(tx, error)
 
-    def test_tripwire(self):
-        node = self.nodes[0]
-        self.log.info("The Tripwire")
-        script, leaf = p2mr_tripwire_script(self.tripwire_pubkey)
-        info = node.getp2mrtripwireinfo()
-        assert_equal(info, {"active": True, "scriptPubKey": script.hex(), "address": info["address"], "tripped": False})
-        assert_equal(node.validateaddress(info["address"])["scriptPubKey"], script.hex())
-        # Node 2 uses the key that nobody has a secret key for.
-        assert self.nodes[2].getp2mrtripwireinfo()["scriptPubKey"] != script.hex()
-        assert_equal(self.nodes[2].getp2mrtripwireinfo()["active"], False)
-
-        ecc_case = Case("P-521", "ecc_p521", lambda s: [sign_ecc(self.p521_seckey1, s.sighash(0))])
-        pqc_case = Case("SHRINCS", "pqc_shrincs", lambda s: [sign_pqc_shrincs(self.shrincs1, s.sighash(SIGHASH_ALL, KEY_TYPE_SHRINCS), SIGHASH_ALL)])
-        tripwire_case = Case("Tripwire", None, lambda s: [sign_ecc(self.tripwire_seckey, s.sighash(0))])
-        funded = self.fund([script, script] + [self.tree.scriptPubKey] * 8)
-        self.confirm()
-        tripwires, coins = funded[:2], funded[2:]
-        ecc_leaf, pqc_leaf = self.tree.leaves["ecc_p521"], self.tree.leaves["pqc_shrincs"]
-
-        self.log.info("A Tripwire output cannot be spent without its key")
-        bad = self.spend(*tripwires[0], leaf, Case("bad", None, lambda s: [sign_ecc(self.p521_seckey1, s.sighash(0))]))
-        self.check_invalid(bad, ERR_P521)
-
-        self.log.info("The block that trips the Tripwire can have spends through the ECC leaf version")
-        in_mempool = self.spend(*coins[0], ecc_leaf, ecc_case)
-        in_block = self.spend(*coins[1], ecc_leaf, ecc_case)
-        in_mempool_pqc = self.spend(*coins[2], pqc_leaf, pqc_case)
-        later = self.spend(*coins[3], ecc_leaf, ecc_case)
-        node.sendrawtransaction(in_mempool.serialize().hex())
-        node.sendrawtransaction(in_mempool_pqc.serialize().hex())
-        trip = self.spend(*tripwires[0], leaf, tripwire_case)
-        utxos_before = node.gettxoutsetinfo()["txouts"]
-        self.mine([in_block, trip])
-        trip_height = node.getblockcount()
-        trip_hash = node.getbestblockhash()
-        for n in self.nodes[:2]:
-            assert_equal(n.getp2mrtripwireinfo()["tripped"], True)
-            assert_equal(n.getp2mrtripwireinfo()["height"], trip_height)
-        assert_equal(self.nodes[2].getp2mrtripwireinfo()["tripped"], False)
-        # Two inputs are spent, two outputs and the block's coinbase are made, and the marker is added.
-        assert_equal(node.gettxoutsetinfo()["txouts"], utxos_before + 1 + 1)
-
-        self.log.info("Spends through the ECC leaf version leave the mempool, others stay")
-        assert_equal(node.getrawmempool(), [in_mempool_pqc.txid_hex])
-        assert_raises_rpc_error(-26, ERR_ECC_DISABLED, node.sendrawtransaction, in_mempool.serialize().hex())
-        self.log.info("Later blocks cannot have them, whatever the script and the key: P-521 or P-521+secp256k1")
-        for tx in (in_mempool, later):
-            assert_raises_rpc_error(-25, ERR_ECC_DISABLED, node.generateblock, ANYONE, [tx.serialize().hex()], called_by_framework=True)
-        assert any(case.leaf.startswith("ecc_hybrid") for case, _, _ in self.ecc_spends_left)
-        for case, outpoint, spent in self.ecc_spends_left:
-            tx = self.spend(outpoint, spent, self.tree.leaves[case.leaf], case)
-            self.check_invalid(tx, ERR_ECC_DISABLED, NONSTD_WITNESS if case.nonstandard == NONSTD_WITNESS else None)
-        self.log.info("A second Tripwire output cannot be spent anymore")
-        self.check_invalid(self.spend(*tripwires[1], leaf, tripwire_case), ERR_ECC_DISABLED)
-        self.log.info("The PQC leaf version is unaffected, SHRINCS+P-521+secp256k1 keys included")
-        hybrid3_case = Case("hybrid secp256k1", "pqc_hybrid3", lambda s: [sign_pqc_hybrid_secp256k1(self.shrincs3, self.p521_seckey1, self.secp_seckey1, s.sighash(SIGHASH_ALL, KEY_TYPE_HYBRID_SECP256K1), SIGHASH_ALL)])
-        hybrid3_tx = self.spend(*coins[5], self.tree.leaves["pqc_hybrid3"], hybrid3_case)
-        node.sendrawtransaction(hybrid3_tx.serialize().hex())
-        self.mine([in_mempool_pqc, self.spend(*coins[4], pqc_leaf, pqc_case), hybrid3_tx])
-        assert_equal(node.getrawmempool(), [])
-
-        self.log.info("The Tripwire state survives a restart")
-        self.restart_node(0)
-        self.connect_nodes(0, 1)
-        self.connect_nodes(0, 2)
-        assert_equal(node.getp2mrtripwireinfo()["height"], trip_height)
-        assert_raises_rpc_error(-26, ERR_ECC_DISABLED, node.sendrawtransaction, later.serialize().hex())
-
-        self.log.info("A reorganization of the tripping block undoes it")
-        tip = node.getbestblockhash()
-        node.invalidateblock(trip_hash)
-        assert_equal(node.getblockcount(), trip_height - 1)
-        assert_equal(node.getp2mrtripwireinfo()["tripped"], False)
-        assert_equal(node.gettxoutsetinfo()["txouts"], utxos_before)
-        assert_equal(node.testmempoolaccept([later.serialize().hex()])[0]["allowed"], True)
-        node.reconsiderblock(trip_hash)
-        assert_equal(node.getbestblockhash(), tip)
-        assert_equal(node.getp2mrtripwireinfo()["height"], trip_height)
-        assert_raises_rpc_error(-26, ERR_ECC_DISABLED, node.sendrawtransaction, later.serialize().hex())
-
+    def test_non_enforcing_node(self):
         self.log.info("A node that does not enforce P2MR follows the chain")
         self.sync_blocks()
-        assert_equal(self.nodes[2].getbestblockhash(), node.getbestblockhash())
-
-    def fund_ecc_spends_for_tripwire(self):
-        """Fund again the valid spends through the ECC leaf version: they are invalid once the Tripwire is tripped."""
-        cases = [case for case in self.make_cases() if case.ecc and case.error is None]
-        funded = self.fund([self.tree.scriptPubKey] * len(cases))
-        self.confirm()
-        self.ecc_spends_left = [(case, outpoint, spent) for case, (outpoint, spent) in zip(cases, funded)]
+        assert_equal(self.nodes[2].getbestblockhash(), self.nodes[0].getbestblockhash())
 
     def skip_test_if_missing_module(self):
         # The SHRINCS reference implementation relies on int.to_bytes() defaults
@@ -672,8 +580,7 @@ class P2MRTest(BitcoinTestFramework):
 
         self.test_cases()
         self.test_depth_zero()
-        self.fund_ecc_spends_for_tripwire()
-        self.test_tripwire()
+        self.test_non_enforcing_node()
 
 
 if __name__ == '__main__':
